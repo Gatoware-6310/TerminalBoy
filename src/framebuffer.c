@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <unistd.h>
 #include <time.h>
+#include "framebuffer.h"
 
 uint8_t framebuffer[144][160];
 
@@ -43,15 +44,6 @@ void drawFramebuffer(void) {
     }
 }
 
-int main(void) {
-    struct timespec req = {
-        .tv_sec = 0,
-        .tv_nsec = 16000000L // 16 milliseconds
-    };
-
-    // while(true) {
-    //     drawFramebuffer();
-    //     nanosleep(&req, NULL);
-    // }
-    return 0;
+void setPixel(int x, int y, uint8_t color) {
+    framebuffer[y][x] = color;
 }
