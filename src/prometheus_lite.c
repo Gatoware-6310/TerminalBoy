@@ -1,5 +1,7 @@
+#define _POSIX_C_SOURCE 199309L
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
 #include "prometheus_lite.h"
 #include "io.h"
@@ -9,34 +11,12 @@ uint8_t instruction, operand_1, operand_2;
 unsigned _BitInt(12) stack_pointer = 0xBFF;
 unsigned _BitInt(12) program_counter;
 bool zero_flag;
+static uint8_t gpio_latch;
+static uint8_t gpio_dir;
 
 uint8_t memory[3072];
 
 _BitInt(3) state = 0;
-
-void handle_states(void) {
-	switch (state) {
-		case FETCH:
-			state = DECODE;
-			break;
-		case DECODE:
-			state = EXECUTE;
-			break;
-		case EXECUTE:
-			state = MEMORY;
-			execute();
-			break;
-		case MEMORY:
-			state = REGISTER_WRITEBACK;
-			break;
-		case REGISTER_WRITEBACK:
-			state = FETCH;
-			break;
-		case HALT:
-			state = halt;
-			break;
-	}
-}
 
 void execute(void) {
     unsigned _BitInt(12) address = ((operand_1 & 0x0F) << 8) | operand_2;
@@ -47,7 +27,6 @@ void execute(void) {
 	// TECHNICALLY it's not accurate to do EVERYTHING in execute, but it's alright, it shouldn't introduce like a major incosistency
 	// Since we're gonna use the states we need to use 
     switch (instruction) {
-		state = REGISTER_WRITEBACK; // switch to this as the default
         // Register manipulation
         case MOVI:  general_purpose[dst] = operand_2; break;
         case MOVR:  general_purpose[dst] = general_purpose[src]; break;
@@ -174,12 +153,41 @@ void execute(void) {
 
         // Misc.
         case NOP:   break;
-        case HLT:  state HALT; break;
+        case HLT:  state = HALT; break;
 
         default:    break;
     }
+    if (state == EXECUTE)
+        state = REGISTER_WRITEBACK;
+}
+
+void handle_states(void) {
+	switch (state) {
+		case FETCH:
+			state = DECODE;
+			break;
+		case DECODE:
+			state = EXECUTE;
+			break;
+		case EXECUTE:
+			state = MEMORY;
+			execute();
+			break;
+		case MEMORY:
+			state = REGISTER_WRITEBACK;
+			break;
+		case REGISTER_WRITEBACK:
+			state = FETCH;
+			break;
+		case HALT:
+			state = HALT;
+			break;
+	}
 }
 
 int main(void) {
-    return 0;
+    while (true) {
+		handle_states();
+		nanosleep(&(struct timespec){ .tv_sec = 0, .tv_nsec = 66 }, NULL);
+	}
 }
