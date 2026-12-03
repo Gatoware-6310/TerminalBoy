@@ -12,13 +12,42 @@ bool zero_flag;
 
 uint8_t memory[3072];
 
+_BitInt(3) state = 0;
+
+void handle_states(void) {
+	switch (state) {
+		case FETCH:
+			state = DECODE;
+			break;
+		case DECODE:
+			state = EXECUTE;
+			break;
+		case EXECUTE:
+			state = MEMORY;
+			execute();
+			break;
+		case MEMORY:
+			state = REGISTER_WRITEBACK;
+			break;
+		case REGISTER_WRITEBACK:
+			state = FETCH;
+			break;
+		case HALT:
+			state = halt;
+			break;
+	}
+}
+
 void execute(void) {
     unsigned _BitInt(12) address = ((operand_1 & 0x0F) << 8) | operand_2;
     const unsigned dst = operand_1 & 3;
     const unsigned src = operand_2 & 3;
     unsigned pair;
 
+	// TECHNICALLY it's not accurate to do EVERYTHING in execute, but it's alright, it shouldn't introduce like a major incosistency
+	// Since we're gonna use the states we need to use 
     switch (instruction) {
+		state = REGISTER_WRITEBACK; // switch to this as the default
         // Register manipulation
         case MOVI:  general_purpose[dst] = operand_2; break;
         case MOVR:  general_purpose[dst] = general_purpose[src]; break;
@@ -85,6 +114,7 @@ void execute(void) {
 				memory[stack_pointer] = general_purpose[dst];
 				stack_pointer--;
 			}
+			state = MEMORY;
 			break;
 
 		case POP:
@@ -92,6 +122,7 @@ void execute(void) {
 				stack_pointer++;
 				general_purpose[dst] = memory[stack_pointer];
 			}
+			state = MEMORY;
 			break;
 
         // entire i/o map :sob:
@@ -143,7 +174,7 @@ void execute(void) {
 
         // Misc.
         case NOP:   break;
-        case HLT:   break; // TODO: implement states and set the state to HALT forever
+        case HLT:  state HALT; break;
 
         default:    break;
     }

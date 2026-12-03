@@ -2,6 +2,15 @@
 
 extern uint8_t memory[3072];
 
+enum States {
+    FETCH = 0x00,
+    DECONDE = 0X01,
+    EXECUTE = 0X02,
+    MEMORY = 0X03,
+    REGISTER_WRITEBACK = 0X04,
+    HALT = 0X05
+};
+
 enum Instructions {
     // Data movement
     MOVI  = 0x00,
